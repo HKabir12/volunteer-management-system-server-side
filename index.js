@@ -112,7 +112,7 @@ async function run() {
       res.send(result);
     });
 
-    // ➤ Delete a request
+    // Delete a request
     app.delete("/volunteer-requests/:id", async (req, res) => {
       const id = req.params.id;
      // console.log("Deleting request with id:", id);
@@ -120,7 +120,7 @@ async function run() {
       res.send(result);
     });
 
-    // ➤ Ping DB
+    //  Ping DB
     await db.command({ ping: 1 });
     console.log("✅ Successfully connected to MongoDB!");
   } finally {
