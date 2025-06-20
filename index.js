@@ -5,6 +5,7 @@ const port = process.env.PORT || 5000;
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const cookieParser = require("cookie-parser");
 const jwt = require("jsonwebtoken");
+
 require("dotenv").config();
 
 app.use(
@@ -110,6 +111,7 @@ async function run() {
 
     app.post("/volunteer-requests", async (req, res) => {
       const request = req.body;
+      // console.log(req.body)
       try {
         const result = await requestCollection.insertOne(request);
         await volunteerCollection.updateOne(
@@ -122,29 +124,57 @@ async function run() {
       }
     });
 
-    app.get("/my-posts", verifyToken, async (req, res) => {
+    app.get("/my-posts", async (req, res) => {
       const email = req.query.email;
-      if (req.user.email !== email) return res.status(403).send("Forbidden");
-      const result = await volunteerCollection
-        .find({ organizerEmail: email })
-        .toArray();
-      res.send(result);
+      if (!email) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Email is required" });
+      }
+
+      try {
+        const result = await volunteerCollection
+          .find({ organizerEmail: email })
+          .toArray();
+        res.send(result);
+      } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+      }
     });
 
-    app.get("/my-requests", verifyToken, async (req, res) => {
+    app.get("/my-requests", async (req, res) => {
       const email = req.query.email;
-      if (req.user.email !== email) return res.status(403).send("Forbidden");
-      const result = await requestCollection
-        .find({ volunteerEmail: email })
-        .toArray();
-      res.send(result);
+      if (!email) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Email is required" });
+      }
+
+      try {
+        const result = await requestCollection
+          .find({ volunteerEmail: email })
+          .toArray();
+        res.send(result);
+      } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+      }
     });
 
     app.delete("/volunteer-requests/:id", async (req, res) => {
       const id = req.params.id;
-      const result = await requestCollection.deleteOne({ _id: id });
-      res.send(result);
+
+      try {
+        const result = await requestCollection.deleteOne({ _id: id }); // string _id
+        if (result.deletedCount === 1) {
+          res.send({ success: true, deletedCount: 1 });
+        } else {
+          res.send({ success: false, deletedCount: 0 });
+        }
+      } catch (error) {
+        res.status(500).send({ success: false, message: error.message });
+      }
     });
+
     //
     app.post("/logout", (req, res) => {
       res.clearCookie("token", {
