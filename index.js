@@ -10,7 +10,7 @@ require("dotenv").config();
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: ["http://localhost:5174", "https://sunny-zuccutto-3eb4dd.netlify.app/"], 
     credentials: true,
   })
 );
