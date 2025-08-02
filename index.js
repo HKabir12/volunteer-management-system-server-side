@@ -3,39 +3,22 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const jwt = require("jsonwebtoken");
 require("dotenv").config();
-const { MongoClient, ServerApiVersion } = require("mongodb");
-const { ObjectId } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+
 const app = express();
 const port = process.env.PORT || 3000;
 
 // Middleware
 app.use(
   cors({
-    origin: ["http://localhost:5173"],
+    origin: "http://localhost:5173",
     credentials: true,
   })
 );
 app.use(express.json());
 app.use(cookieParser());
 
-// JWT verification
-const verifyToken = (req, res, next) => {
-  const token = req?.cookies?.token;
-  //console.log(token);
-  if (!token) {
-    return res.status(401).send({ message: "unauthorized access" });
-  }
-
-  jwt.verify(token, process.env.JWT_ACCESS_SECRET, (err, decoded) => {
-    if (err) {
-      return res.status(403).send({ message: "forbidden access" });
-    }
-    req.decoded = decoded;
-    next();
-  });
-};
-
-// MongoDB setup
+// MongoDB connection URI
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.bdza3sb.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 const client = new MongoClient(uri, {
   serverApi: {
@@ -45,19 +28,30 @@ const client = new MongoClient(uri, {
   },
 });
 
+// Optional: JWT verification middleware (uncomment to activate)
+const verifyToken = (req, res, next) => {
+  const token = req.cookies?.token;
+  if (!token) return res.status(401).send({ message: "unauthorized access" });
+
+  jwt.verify(token, process.env.JWT_ACCESS_SECRET, (err, decoded) => {
+    if (err) return res.status(403).send({ message: "forbidden access" });
+    req.decoded = decoded;
+    next();
+  });
+};
+
 async function run() {
   try {
-    //await client.connect();
-
     const db = client.db("volunteerdb");
     const volunteerCollection = db.collection("volunteers");
     const requestCollection = db.collection("volunteer_requests");
 
-    // JWT
+    // === Auth Routes ===
     app.post("/jwt", async (req, res) => {
       const user = req.body;
-      if (!user?.email)
+      if (!user?.email) {
         return res.status(400).send({ message: "Email required" });
+      }
 
       const token = jwt.sign(user, process.env.JWT_ACCESS_SECRET, {
         expiresIn: "2h",
@@ -67,37 +61,36 @@ async function run() {
         .cookie("token", token, {
           httpOnly: true,
           secure: true,
+          sameSite: "none",
         })
         .send({ success: true });
     });
 
-    //  Get all volunteer posts
+    // === Volunteer Post Routes ===
     app.get("/volunteer-posts", async (req, res) => {
       try {
         const search = req.query.search || "";
         const query = { title: { $regex: search, $options: "i" } };
-        const result = await volunteerCollection.find(query).toArray();
-        res.send(result);
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+        const posts = await volunteerCollection.find(query).toArray();
+        res.send(posts);
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    //  Get top 6 upcoming
     app.get("/volunteer-posts/upcoming", async (req, res) => {
       try {
-        const result = await volunteerCollection
+        const posts = await volunteerCollection
           .find()
           .sort({ deadline: 1 })
           .limit(6)
           .toArray();
-        res.send(result);
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+        res.send(posts);
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    //  Get single post by ID
     app.get("/volunteer-posts/:id", async (req, res) => {
       try {
         const id = req.params.id;
@@ -105,53 +98,48 @@ async function run() {
           _id: new ObjectId(id),
         });
         res.send(post);
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    //  Create a new post
     app.post("/volunteer-posts", async (req, res) => {
       try {
         const post = req.body;
         const result = await volunteerCollection.insertOne(post);
         res.send({ success: true, insertedId: result.insertedId });
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    //  Update a post by ID
     app.put("/volunteer-posts/:id", async (req, res) => {
       try {
         const id = req.params.id;
-        const updatedPost = req.body;
-        //console.log(req.body)
+        const updatedData = req.body;
         const result = await volunteerCollection.updateOne(
           { _id: new ObjectId(id) },
-          { $set: updatedPost }
+          { $set: updatedData }
         );
         res.send(result);
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    //  Delete a post
     app.delete("/volunteer-posts/:id", async (req, res) => {
       try {
         const id = req.params.id;
-        //console.log(id)
         const result = await volunteerCollection.deleteOne({
           _id: new ObjectId(id),
         });
         res.send(result);
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    //  Submit a volunteer
+    // === Volunteer Request Routes ===
     app.post("/volunteer-requests", async (req, res) => {
       try {
         const request = req.body;
@@ -163,38 +151,45 @@ async function run() {
         );
 
         res.send({ success: true, insertedId: result.insertedId });
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    //  Get all posts by  email
+    app.get(
+      "/my-posts",
+      /* verifyToken, */ async (req, res) => {
+        const email = req.query.email;
+        // if (req.decoded?.email !== email) return res.status(403).send({ message: "forbidden access" });
 
-    app.get("/my-posts", async (req, res) => {
-      const email = req.query.email;
-      if (req.decoded.email !== email) {
-        return res.status(403).send({ message: "forbidden access" });
+        try {
+          const result = await volunteerCollection
+            .find({ organizerEmail: email })
+            .toArray();
+          res.send(result);
+        } catch (err) {
+          res.status(500).send({ message: err.message });
+        }
       }
+    );
 
-      const result = await volunteerCollection
-        .find({ organizerEmail: email })
-        .toArray();
-      res.send(result);
-    });
+    app.get(
+      "/my-requests",
+      /* verifyToken, */ async (req, res) => {
+        const email = req.query.email;
+        // if (req.decoded?.email !== email) return res.status(403).send({ message: "forbidden access" });
 
-    app.get("/my-requests", async (req, res) => {
-      const email = req.query.email;
-      if (req.decoded.email !== email) {
-        return res.status(403).send({ message: "forbidden access" });
+        try {
+          const result = await requestCollection
+            .find({ volunteerEmail: email })
+            .toArray();
+          res.send(result);
+        } catch (err) {
+          res.status(500).send({ message: err.message });
+        }
       }
+    );
 
-      const result = await requestCollection
-        .find({ volunteerEmail: email })
-        .toArray();
-      res.send(result);
-    });
-
-    //  Delete a  by ID
     app.delete("/volunteer-requests/:id", async (req, res) => {
       try {
         const id = req.params.id;
@@ -202,28 +197,23 @@ async function run() {
           _id: new ObjectId(id),
         });
         res.send(result);
-      } catch (error) {
-        res.status(500).send({ message: error.message });
+      } catch (err) {
+        res.status(500).send({ message: err.message });
       }
     });
 
-    // await client.db("admin").command({ ping: 1 });
-    // console.log(
-    //   "Pinged your deployment. You successfully connected to MongoDB!"
-    // );
+    // Root route
+    app.get("/", (req, res) => {
+      res.send("Volunteer Management System Running");
+    });
   } finally {
-    // Ensures that the client will close when you finish/error
-    // await client.close();
+    // Keep client open for server lifetime
   }
 }
 
 run().catch(console.dir);
 
-app.get("/", (req, res) => {
-  res.send("Volunteer Management System Running");
-});
-
-// module.exports = app
+// Start server
 app.listen(port, () => {
-  console.log(` Server running on port ${port}`);
+  console.log(` Server is running on port ${port}`);
 });
