@@ -11,7 +11,7 @@ const port = process.env.PORT || 3000;
 // Middleware
 app.use(
   cors({
-    origin: ["http://localhost:5173",],
+    origin: ["http://localhost:5173"],
     credentials: true,
   })
 );
@@ -47,7 +47,7 @@ const client = new MongoClient(uri, {
 
 async function run() {
   try {
-    await client.connect();
+    //await client.connect();
 
     const db = client.db("volunteerdb");
     const volunteerCollection = db.collection("volunteers");
@@ -72,7 +72,7 @@ async function run() {
     });
 
     //  Get all volunteer posts
-    app.get("/volunteer-posts", verifyToken, async (req, res) => {
+    app.get("/volunteer-posts", async (req, res) => {
       try {
         const search = req.query.search || "";
         const query = { title: { $regex: search, $options: "i" } };
@@ -138,7 +138,7 @@ async function run() {
     });
 
     //  Delete a post
-    app.delete("/volunteer-posts/:id", verifyToken, async (req, res) => {
+    app.delete("/volunteer-posts/:id", async (req, res) => {
       try {
         const id = req.params.id;
         //console.log(id)
@@ -152,7 +152,7 @@ async function run() {
     });
 
     //  Submit a volunteer
-    app.post("/volunteer-requests", verifyToken, async (req, res) => {
+    app.post("/volunteer-requests", async (req, res) => {
       try {
         const request = req.body;
         const result = await requestCollection.insertOne(request);
@@ -169,8 +169,8 @@ async function run() {
     });
 
     //  Get all posts by  email
-    
-    app.get("/my-posts", verifyToken, async (req, res) => {
+
+    app.get("/my-posts", async (req, res) => {
       const email = req.query.email;
       if (req.decoded.email !== email) {
         return res.status(403).send({ message: "forbidden access" });
@@ -182,7 +182,7 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/my-requests", verifyToken, async (req, res) => {
+    app.get("/my-requests", async (req, res) => {
       const email = req.query.email;
       if (req.decoded.email !== email) {
         return res.status(403).send({ message: "forbidden access" });
@@ -195,7 +195,7 @@ async function run() {
     });
 
     //  Delete a  by ID
-    app.delete("/volunteer-requests/:id", verifyToken, async (req, res) => {
+    app.delete("/volunteer-requests/:id", async (req, res) => {
       try {
         const id = req.params.id;
         const result = await requestCollection.deleteOne({
@@ -208,9 +208,12 @@ async function run() {
     });
 
     // await client.db("admin").command({ ping: 1 });
-    // console.log(" Connected to MongoDB!");
-  } catch (error) {
-    console.error(" MongoDB connection error:", error.message);
+    // console.log(
+    //   "Pinged your deployment. You successfully connected to MongoDB!"
+    // );
+  } finally {
+    // Ensures that the client will close when you finish/error
+    // await client.close();
   }
 }
 
@@ -220,7 +223,7 @@ app.get("/", (req, res) => {
   res.send("Volunteer Management System Running");
 });
 
-module.exports = app
-// app.listen(port, () => {
-//   console.log(` Server running on port ${port}`);
-// });
+// module.exports = app
+app.listen(port, () => {
+  console.log(` Server running on port ${port}`);
+});
