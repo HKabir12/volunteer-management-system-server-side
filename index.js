@@ -9,12 +9,11 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 // Middleware
-app.use(
-  cors({
-    origin: "http://localhost:5173",
-    credentials: true,
-  })
-);
+app.use(cors({
+  origin: "https://fastidious-wisp-787de6.netlify.app" ||"http://localhost:5173",
+  credentials: true,
+}));
+
 app.use(express.json());
 app.use(cookieParser());
 
