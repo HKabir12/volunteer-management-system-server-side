@@ -9,10 +9,13 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors({
-  origin: "https://fastidious-wisp-787de6.netlify.app" ||"http://localhost:5173",
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin:
+      "https://fastidious-wisp-787de6.netlify.app" || "http://localhost:5173",
+    credentials: true,
+  })
+);
 
 app.use(express.json());
 app.use(cookieParser());
@@ -41,6 +44,7 @@ const verifyToken = (req, res, next) => {
 
 async function run() {
   try {
+    await client.connect();
     const db = client.db("volunteerdb");
     const volunteerCollection = db.collection("volunteers");
     const requestCollection = db.collection("volunteer_requests");
@@ -200,19 +204,20 @@ async function run() {
         res.status(500).send({ message: err.message });
       }
     });
-
-    // Root route
-    app.get("/", (req, res) => {
-      res.send("Volunteer Management System Running");
-    });
+    await client.db("admin").command({ ping: 1 });
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
   } finally {
     // Keep client open for server lifetime
   }
 }
 
 run().catch(console.dir);
-
+app.get("/", (req, res) => {
+  res.send("Volunteer Management System Running");
+});
 // Start server
 app.listen(port, () => {
-  console.log(` Server is running on port ${port}`);
+  console.log(`Server is running on port ${port}`);
 });
