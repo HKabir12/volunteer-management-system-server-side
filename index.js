@@ -11,11 +11,11 @@ const port = process.env.PORT || 3000;
 // Middleware
 app.use(
   cors({
-    origin:
-      "https://fastidious-wisp-787de6.netlify.app" || "http://localhost:5173",
+    origin: "http://localhost:5173",
     credentials: true,
   })
 );
+//"https://fastidious-wisp-787de6.netlify.app" ||
 
 app.use(express.json());
 app.use(cookieParser());
@@ -73,6 +73,7 @@ async function run() {
     app.get("/volunteer-posts", async (req, res) => {
       try {
         const search = req.query.search || "";
+        // MongoDB regex search on title, case-insensitive
         const query = { title: { $regex: search, $options: "i" } };
         const posts = await volunteerCollection.find(query).toArray();
         res.send(posts);
